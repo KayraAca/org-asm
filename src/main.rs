@@ -1,11 +1,14 @@
+#[derive(Clone, Copy)]
 enum Instruction {
     Add  { rd: usize, rs1: usize, rs2: usize },
     Addi { rd: usize, rs1: usize, imm: i16 },
     Sub  { rd: usize, rs1: usize, rs2: usize },
+    Jne  { rs1: usize, rs2: usize, offset: i16}
 }
 
 struct Cpu {
     regs: [u64; 16],
+    pc: usize,
 }
 
 impl Cpu {
@@ -33,20 +36,37 @@ impl Cpu {
                 let value = self.read(rs1).wrapping_sub(self.read(rs2));
                 self.write(rd, value);
             }
+            Instruction::Jne { rs1, rs2, offset  } => {
+                if self.read(rs1) != self.read(rs2) {
+                    self.pc = self.pc.wrapping_add_signed(offset as isize);
+                }
+            }
         }
     }
-
+    
+    fn run(&mut self, program: &[Instruction]) {
+        while self.pc < program.len() {
+            let instruction = program[self.pc];
+            self.pc += 1;
+            self.execute(instruction);
+        }
+    }
+    
     fn reset(&mut self) {
         self.regs = [0; 16];
     }
 }
 
-fn main() {
-    let mut cpu = Cpu { regs: [0; 16] };
 
-    cpu.execute(Instruction::Addi { rd: 1, rs1: 0, imm: 5 });
-    cpu.execute(Instruction::Addi { rd: 2, rs1: 0, imm: 7 });
-    cpu.execute(Instruction::Add { rd: 3, rs1: 1, rs2: 2 });
-    cpu.execute(Instruction::Sub { rd: 4, rs1: 1, rs2: 2 });
-    println!("r4 = {}", cpu.read(4) as i64);
+fn main() {
+    let mut cpu = Cpu { regs: [0; 16], pc:0};
+
+    let program = [
+        Instruction::Addi { rd: 1, rs1: 0, imm: 5 },
+        Instruction::Add { rd: 2, rs1: 2, rs2: 1 },
+        Instruction::Addi { rd: 1, rs1: 1, imm: -1 },
+        Instruction::Jne { rs1: 1, rs2: 0, offset: -3 },
+    ];
+    cpu.run(&program);
+    println!("r2 = {}", cpu.read(2));
 }
