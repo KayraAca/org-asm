@@ -52,11 +52,26 @@ impl Cpu {
         }
     }
     
+    
     fn reset(&mut self) {
         self.regs = [0; 16];
     }
 }
 
+fn decode(word: u32) -> Instruction {
+    let opcode = word & 0xFF;
+    let rd = ((word >> 8) & 0xF) as usize;
+    let rs1 = ((word >> 12) & 0xF) as usize;
+    let rs2 = ((word >> 16) & 0xF) as usize;
+    let imm = (word >> 16) as i16;
+
+    match opcode {
+        0x01 => Instruction::Add { rd, rs1, rs2 },
+        0x02 => Instruction::Addi { rd, rs1, imm },
+        0x03 => Instruction::Sub { rd, rs1, rs2 },
+        _ => panic!("unknown opcode {opcode:#x}"),
+    }
+}
 
 fn main() {
     let mut cpu = Cpu { regs: [0; 16], pc:0};
@@ -69,4 +84,8 @@ fn main() {
     ];
     cpu.run(&program);
     println!("r2 = {}", cpu.read(2));
+
+    cpu.execute(decode(0x0005_0502)); // addi r5, r0, 5
+    cpu.execute(decode(0x0001_5603)); // addi r5, r0, 5
+    println!("r6 = {}", cpu.read(6));
 }
