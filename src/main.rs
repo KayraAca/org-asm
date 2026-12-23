@@ -3,7 +3,8 @@ enum Instruction {
     Add  { rd: usize, rs1: usize, rs2: usize },
     Addi { rd: usize, rs1: usize, imm: i16 },
     Sub  { rd: usize, rs1: usize, rs2: usize },
-    Jne  { rs1: usize, rs2: usize, offset: i16}
+    Jne  { rs1: usize, rs2: usize, offset: i16},
+    Hcall { data: usize, code: usize, imm: i16 },
 }
 
 struct Cpu {
@@ -41,18 +42,26 @@ impl Cpu {
                     self.pc = self.pc.wrapping_add_signed(offset as isize);
                 }
             }
+            Instruction::Hcall { data, code, imm } => {
+                let number = self.read(code).wrapping_add(imm as u64);
+                let value = self.read(data);
+                match number {
+                    0 => std::process::exit(value as i32),
+                    1 => println!("{}", value as i64),
+                    _ => panic!("unknown hcall {number}"),
+                }
+            }
         }
     }
     
-    fn run(&mut self, program: &[Instruction]) {
+    fn run(&mut self, program: &[u32]) {
         while self.pc < program.len() {
-            let instruction = program[self.pc];
+            let instruction = decode(program[self.pc]);
             self.pc += 1;
             self.execute(instruction);
         }
     }
-    
-    
+        
     fn reset(&mut self) {
         self.regs = [0; 16];
     }
@@ -69,6 +78,8 @@ fn decode(word: u32) -> Instruction {
         0x01 => Instruction::Add { rd, rs1, rs2 },
         0x02 => Instruction::Addi { rd, rs1, imm },
         0x03 => Instruction::Sub { rd, rs1, rs2 },
+        0x04 => Instruction::Jne { rs1: rd, rs2: rs1, offset: imm },
+        0x05 => Instruction::Hcall { data: rd, code: rs1, imm },
         _ => panic!("unknown opcode {opcode:#x}"),
     }
 }
@@ -77,15 +88,12 @@ fn main() {
     let mut cpu = Cpu { regs: [0; 16], pc:0};
 
     let program = [
-        Instruction::Addi { rd: 1, rs1: 0, imm: 5 },
-        Instruction::Add { rd: 2, rs1: 2, rs2: 1 },
-        Instruction::Addi { rd: 1, rs1: 1, imm: -1 },
-        Instruction::Jne { rs1: 1, rs2: 0, offset: -3 },
+        0x0005_0102, // addi r1, r0, 5
+        0x0001_2201, // add  r2, r2, r1
+        0xFFFF_1102, // addi r1, r1, -1
+        0xFFFD_0104, // jne  r1, r0, -3
+        0x0001_0205, // hcall: print r2
+        0x0000_0005, // hcall: exit with code 0
     ];
     cpu.run(&program);
-    println!("r2 = {}", cpu.read(2));
-
-    cpu.execute(decode(0x0005_0502)); // addi r5, r0, 5
-    cpu.execute(decode(0x0001_5603)); // addi r5, r0, 5
-    println!("r6 = {}", cpu.read(6));
 }
