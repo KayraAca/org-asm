@@ -20,37 +20,46 @@ org-asm is a small RISC-style instruction set designed from scratch, with a virt
 ## Design
 
 - 64-bit, with 16 registers (`r0` is always zero)
-- 8-bit opcodes
-- No dedicated link register or stack pointer
-- Misaligned loads are allowed
-- Division by zero follows RISC-V rules
-- Shifts use the low 6 bits of the shift amount
+- Fixed 32-bit instructions with 8-bit opcodes
+- Integer, 32-bit and compare-and-swap instructions
+- Host-defined memory size and host calls
 
-## Instructions
-
-| Group | Instructions |
-|---|---|
-| Arithmetic | `ADD` `SUB` `MUL` `MULH` `MULHU` `DIV` `DIVU` `REM` `REMU` `ADDI` |
-| Logic | `AND` `OR` `XOR` `ANDI` `ORI` `XORI` |
-| Shifts | `SLL` `SLR` `SAR` `ROR` `SLLI` `SLRI` `SARI` `RORI` |
-| Compare | `SEQ` `SNE` `SGT` `SGE` `SGTU` `SGEU` `SEQI` `SNEI` `SGEI` `SGEUI` `SLEI` `SLEUI` |
-| Control flow | `JEQ` `JNE` `JGT` `JGE` `JGTU` `JGEU` `JAL` `JALR` |
-| Load | `LD.8` `LD.16` `LD.32` `LD.64` `LDU.8` `LDU.16` `LDU.32` |
-| Store | `ST.8` `ST.16` `ST.32` `ST.64` |
-| Address and constants | `LEA` `LEAH` `LI.1` `LI.2` `LI.3` |
-| 32-bit | `ADD.32` `SUB.32` `MUL.32` `ADDI.32` `SLL.32` `SLR.32` `SAR.32` `ROR.32` `SLLI.32` `SLRI.32` `SARI.32` `RORI.32` |
-| Atomics | `CAS.32` `CAS.64` `FENCE` |
-| Host | `HCALL` |
-
-## Roadmap
-
-- [ ] CPU state and instruction decoding
-- [ ] Interpreter
-- [ ] Assembler
-- [ ] Tests
+See the [instruction set reference](docs/isa.md) for encodings and behavior.
 
 ## Running
 
 ```sh
 cargo run
 ```
+
+This runs a built-in example that adds the numbers from 1 to 5 and prints `15`.
+
+## Using the library
+
+```rust
+use org_asm::Vm;
+
+let mut memory = vec![0u8; 64 * 1024];
+// copy your program into memory
+
+let mut vm = Vm::new(&mut memory, |code, data| println!("{code}: {data}"));
+let stop = vm.run(1_000_000);
+```
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `src/vm.rs` | VM state, memory and the run loop |
+| `src/instruction.rs` | Instructions and decoding |
+| `src/execute.rs` | Instruction behavior |
+| `src/main.rs` | Example host program |
+
+## Roadmap
+
+- [x] CPU state and instruction decoding
+- [x] Interpreter
+- [ ] Assembler
+- [ ] Loading programs from files
+- [ ] C bindings
+- [ ] Tests
