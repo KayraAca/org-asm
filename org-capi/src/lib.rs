@@ -13,12 +13,13 @@ pub unsafe extern "C" fn org_create(
     if mem.is_null() {
         return std::ptr::null_mut();
     }
-    let memory = unsafe { std::slice::from_raw_parts_mut(mem, len) };
-    let vm = Vm::new(memory, move |code, data| {
-        if let Some(f) = host {
-            unsafe { f(code, data, user) }
-        }
-    });
+    let vm = unsafe {
+        Vm::from_raw(mem, len, move |code, data| {
+            if let Some(f) = host {
+                f(code, data, user)
+            }
+        })
+    };
     Box::into_raw(Box::new(vm))
 }
 

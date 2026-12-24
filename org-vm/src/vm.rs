@@ -1,10 +1,13 @@
 use crate::instruction::decode;
+use std::marker::PhantomData;
 
 pub struct Vm<'a> {
-    mem: &'a mut [u8],
+    mem: *mut u8,
+    len: usize,
     regs: [u64; 16],
     pub(crate) pc: u64,
     pub(crate) host: Box<dyn FnMut(u64, u64) + 'a>, // code, data
+    memory: PhantomData<&'a mut [u8]>,              // takes no space, keeps 'a
 }
 
 /// Why `run` returned
@@ -24,11 +27,21 @@ pub enum FaultKind {
 
 impl<'a> Vm<'a> {
     pub fn new(mem: &'a mut [u8], host: impl FnMut(u64, u64) + 'a) -> Self {
+        // A slice is always valid, and stays borrowed as long as the Vm lives
+        unsafe { Self::from_raw(mem.as_mut_ptr(), mem.len(), host) }
+    }
+
+    /// # Safety
+    /// `mem` must point to `len` readable and writable bytes for as long as
+    /// the Vm lives, and nothing else may access them while the Vm does.
+    pub unsafe fn from_raw(mem: *mut u8, len: usize, host: impl FnMut(u64, u64) + 'a) -> Self {
         Vm {
             mem,
+            len,
             regs: [0; 16],
             pc: 0,
             host: Box::new(host),
+            memory: PhantomData,
         }
     }
 
@@ -52,27 +65,31 @@ impl<'a> Vm<'a> {
         self.pc = pc;
     }
 
-    // Turn an address and size into a range that is inside memory
-    fn range(&self, addr: u64, size: usize) -> Result<std::ops::Range<usize>, FaultKind> {
+    // Check that `size` bytes at `addr` are inside memory, and return the offset
+    fn range(&self, addr: u64, size: usize) -> Result<usize, FaultKind> {
         usize::try_from(addr)
             .ok()
-            .and_then(|start| Some(start..start.checked_add(size)?))
-            .filter(|range| range.end <= self.mem.len())
+            .filter(|start| start.checked_add(size).is_some_and(|end| end <= self.len))
             .ok_or(FaultKind::BadAddress(addr))
     }
 
     /// Read `size` (up to 8) bytes, little-endian, zero-extended
     pub fn load(&self, addr: u64, size: usize) -> Result<u64, FaultKind> {
-        let range = self.range(addr, size)?;
+        let start = self.range(addr, size)?;
         let mut bytes = [0; 8];
-        bytes[..size].copy_from_slice(&self.mem[range]);
+        let out = &mut bytes[..size];
+        // Safe because `range` checked the bounds
+        unsafe { std::ptr::copy_nonoverlapping(self.mem.add(start), out.as_mut_ptr(), size) };
         Ok(u64::from_le_bytes(bytes))
     }
 
     /// Write the low `size` (up to 8) bytes of `value`
     pub fn store(&mut self, addr: u64, size: usize, value: u64) -> Result<(), FaultKind> {
-        let range = self.range(addr, size)?;
-        self.mem[range].copy_from_slice(&value.to_le_bytes()[..size]);
+        let start = self.range(addr, size)?;
+        let bytes = value.to_le_bytes();
+        let data = &bytes[..size];
+        // Safe because `range` checked the bounds
+        unsafe { std::ptr::copy_nonoverlapping(data.as_ptr(), self.mem.add(start), size) };
         Ok(())
     }
 
