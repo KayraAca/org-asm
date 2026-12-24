@@ -3,5 +3,12 @@
 version = 4
 
 [[package]]
-name = "org-asm"
+name = "org-run"
+version = "0.1.0"
+dependencies = [
+ "org-vm",
+]
+
+[[package]]
+name = "org-vm"
 version = "0.1.0"

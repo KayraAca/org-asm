@@ -1,4 +1,4 @@
-use org_asm::{Stop, Vm};
+use org_vm::{Stop, Vm};
 
 fn main() {
     let program: [u32; 6] = [
