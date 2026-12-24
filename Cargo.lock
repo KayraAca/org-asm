@@ -3,6 +3,13 @@
 version = 4
 
 [[package]]
+name = "org-capi"
+version = "0.1.0"
+dependencies = [
+ "org-vm",
+]
+
+[[package]]
 name = "org-run"
 version = "0.1.0"
 dependencies = [

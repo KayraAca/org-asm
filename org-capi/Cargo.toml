@@ -1,0 +1,11 @@
+[package]
+name = "org-capi"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+name = "org"
+crate-type = ["cdylib"]
+
+[dependencies]
+org-vm = { path = "../org-vm" }
